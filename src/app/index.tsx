@@ -1,98 +1,144 @@
-import * as Device from 'expo-device';
-import { Platform, StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+// 1.1 IMPORT SECTION
+import * as Notifications from "expo-notifications";
+import { router } from "expo-router";
+import { Alert, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 
-import { AnimatedIcon } from '@/components/animated-icon';
-import { HintRow } from '@/components/hint-row';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { WebBadge } from '@/components/web-badge';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
-
-function getDevMenuHint() {
-  if (Platform.OS === 'web') {
-    return <ThemedText type="small">use browser devtools</ThemedText>;
-  }
-  if (Device.isDevice) {
-    return (
-      <ThemedText type="small">
-        shake device or press <ThemedText type="code">m</ThemedText> in terminal
-      </ThemedText>
-    );
-  }
-  const shortcut = Platform.OS === 'android' ? 'cmd+m (or ctrl+m)' : 'cmd+d';
-  return (
-    <ThemedText type="small">
-      press <ThemedText type="code">{shortcut}</ThemedText>
-    </ThemedText>
-  );
+/**
+ * Cancels a specific scheduled notification by its ID.
+ * @param {string} notificationId The ID returned when scheduling the notification.
+ */
+export async function cancelSpecificReminder(
+  notificationId: string,
+): Promise<void> {
+  await Notifications.cancelScheduledNotificationAsync(notificationId);
+  Alert.alert("Mission Aborted", "Scheduled reminder has been canceled!");
 }
 
-export default function HomeScreen() {
+/**
+ * Wipes all scheduled notifications and dismisses active alerts in the tray.
+ */
+export async function clearAllReminders(): Promise<void> {
+  // Cancel all future upcoming scheduled alerts
+  await Notifications.cancelAllScheduledNotificationsAsync();
+
+  // Clear all currently displayed notifications sitting in the user's notification tray
+  await Notifications.dismissAllNotificationsAsync();
+
+  Alert.alert("Tray Cleared", "All reminders have been wiped clean.");
+}
+
+// CODELAB 2: CANCEL SPECIFIC SCHEDULED NOTIFICATION
+let activeReminderId: string | null = null;
+
+// 1.2 FUNCTION: START MISSION & SCHEDULE TIMER
+export async function startMissionWithReminder() {
+  await Notifications.requestPermissionsAsync();
+
+  activeReminderId = await Notifications.scheduleNotificationAsync({
+    content: {
+      title: "Tactical HQ Alert",
+      body: "Operative! Only 5 minutes remaining to secure your sector!",
+      sound: true,
+    },
+    trigger: {
+      type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
+      seconds: 7, // 30 Minutes
+      repeats: false,
+    },
+  });
+
+  console.log("Reminder scheduled with ID:", activeReminderId);
+  Alert.alert("Mission Started", `Reminder ID: ${activeReminderId}`);
+}
+
+// 1.3 FUNCTION: COMPLETE MISSION & CANCEL ALARM EARLY
+export async function completeMissionAndCancelAlert() {
+  if (!activeReminderId) {
+    console.log("No active reminder to cancel.");
+    Alert.alert("Info", "No active reminder to cancel.");
+    return;
+  }
+
+  await Notifications.cancelScheduledNotificationAsync(activeReminderId);
+
+  activeReminderId = null;
+  console.log("Mission accomplished! Scheduled alarm successfully canceled.");
+  Alert.alert("Mission Accomplished", "Scheduled alarm successfully canceled.");
+}
+
+export default function Index() {
   return (
-    <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        <ThemedView style={styles.heroSection}>
-          <AnimatedIcon />
-          <ThemedText type="title" style={styles.title}>
-            Welcome to&nbsp;Expo
-          </ThemedText>
-        </ThemedView>
+    <View style={styles.container}>
+      <Text style={styles.title}>Demo Codelab 1 & 2</Text>
 
-        <ThemedText type="code" style={styles.code}>
-          get started
-        </ThemedText>
+      <TouchableOpacity
+        style={styles.button}
+        onPress={() => router.push("/local")}
+      >
+        <Text style={styles.buttonText}>Buka Codelab 1 (/local)</Text>
+      </TouchableOpacity>
 
-        <ThemedView type="backgroundElement" style={styles.stepContainer}>
-          <HintRow
-            title="Try editing"
-            hint={<ThemedText type="code">src/app/index.tsx</ThemedText>}
-          />
-          <HintRow title="Dev tools" hint={getDevMenuHint()} />
-          <HintRow
-            title="Fresh start"
-            hint={<ThemedText type="code">npm run reset-project</ThemedText>}
-          />
-        </ThemedView>
+      <TouchableOpacity
+        style={styles.button}
+        onPress={() => router.push("/push")}
+      >
+        <Text style={styles.buttonText}>Buka Layar Push (/push)</Text>
+      </TouchableOpacity>
 
-        {Platform.OS === 'web' && <WebBadge />}
-      </SafeAreaView>
-    </ThemedView>
+      <TouchableOpacity
+        style={styles.button}
+        onPress={startMissionWithReminder}
+      >
+        <Text style={styles.buttonText}>Codelab 2: Start Mission (30m)</Text>
+      </TouchableOpacity>
+
+      <TouchableOpacity
+        style={[styles.button, styles.cancelButton]}
+        onPress={completeMissionAndCancelAlert}
+      >
+        <Text style={styles.buttonText}>Codelab 2: Complete & Cancel</Text>
+      </TouchableOpacity>
+
+      <TouchableOpacity
+        style={[styles.button, styles.clearButton]}
+        onPress={clearAllReminders}
+      >
+        <Text style={styles.buttonText}>Clear All Reminders</Text>
+      </TouchableOpacity>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    justifyContent: 'center',
-    flexDirection: 'row',
-  },
-  safeArea: {
-    flex: 1,
-    paddingHorizontal: Spacing.four,
-    alignItems: 'center',
-    gap: Spacing.three,
-    paddingBottom: BottomTabInset + Spacing.three,
-    maxWidth: MaxContentWidth,
-  },
-  heroSection: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    flex: 1,
-    paddingHorizontal: Spacing.four,
-    gap: Spacing.four,
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 20,
+    gap: 12,
   },
   title: {
-    textAlign: 'center',
+    fontSize: 18,
+    fontWeight: "600",
+    marginBottom: 8,
   },
-  code: {
-    textTransform: 'uppercase',
+  button: {
+    width: "100%",
+    maxWidth: 280,
+    backgroundColor: "#2563EB",
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 8,
+    alignItems: "center",
   },
-  stepContainer: {
-    gap: Spacing.three,
-    alignSelf: 'stretch',
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.four,
-    borderRadius: Spacing.four,
+  cancelButton: {
+    backgroundColor: "#DC2626",
+  },
+  clearButton: {
+    backgroundColor: "#475569",
+  },
+  buttonText: {
+    color: "#FFFFFF",
+    fontWeight: "600",
   },
 });
